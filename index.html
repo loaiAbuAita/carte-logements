@@ -5,63 +5,74 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com https://telegram.org; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src https: data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://tiles.openfreemap.org; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Logements</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Logements">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/iphone.png">
+<link rel="icon" href="icones/192.png">
+<link rel="stylesheet" href="carte/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body data-vue="carte">
-<aside>
-  <header>
-    <button type="button" id="relever">Actualiser</button>
-    <h1 id="titre">Logements</h1>
-    <p id="etat" role="status">Chargement…</p>
-  </header>
-  <section id="p-logements">
-    <form id="filtres" autocomplete="off">
-      <label>Loyer max <output id="v-prix"></output><input type="range" id="prix" min="700" max="1300" step="25" value="1300"></label>
-      <label>Surface min <output id="v-surface"></output><input type="range" id="surface" min="20" max="45" step="1" value="20"></label>
-      <div class="ligne">
-        <label>Afficher
-          <select id="vue">
-            <option value="cours">À trier et en cours</option>
-            <option value="proposée">À trier</option>
-            <option value="suivi">Mes demandes</option>
-            <option value="retirees">Retirées</option>
-          </select>
-        </label>
-        <label>Trier par
-          <select id="tri">
-            <option value="score">Note</option>
-            <option value="recent">Plus récentes</option>
-            <option value="prix">Loyer</option>
-            <option value="surface">Surface</option>
-            <option value="trajet">Trajet</option>
-          </select>
-        </label>
-      </div>
-    </form>
-    <ul id="liste" class="liste"></ul>
-  </section>
-  <section id="p-demandes"><div id="demandes"></div></section>
-</aside>
-<main>
-  <div id="carte"></div>
-  <section id="fiche" hidden aria-live="polite"></section>
-  <div id="legende">
-    <span><i class="p"></i>À trier</span><span><i class="g"></i>Go</span><span><i class="e"></i>Demande envoyée</span><span><i class="r"></i>Réponse ou visite</span><span><i class="a"></i>Position approximative</span>
-  </div>
-</main>
-<section id="fil" hidden></section>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="i-carte" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="i-liste" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="10" rx="2"/><path d="M4 18h16M4 21h9"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+<symbol id="i-reglage" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-fermer" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-gauche" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-droite" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-oui" viewBox="0 0 24 24"><path d="M5 13l4.5 4.500L19 7"/></symbol>
+<symbol id="i-maison" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5"/></symbol>
+<symbol id="i-photos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9.5" r="1.2"/></symbol>
+<symbol id="i-partage" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></symbol>
+<symbol id="i-centre" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</defs></svg>
+
+<main id="fond"><div id="carte"></div></main>
+
+<header id="haut">
+  <div id="vues" role="group" aria-label="Annonces affichées"></div>
+  <button type="button" id="b-reglages" aria-label="Filtres et réglages"><svg><use href="#i-reglage"/></svg></button>
+</header>
+<button type="button" id="b-centre" aria-label="Voir tous les logements"><svg><use href="#i-centre"/></svg></button>
+<section id="rail" aria-label="Logements sur la carte"></section>
+
+<section id="p-liste" aria-label="Annonces"><p id="resume"></p><div id="liste"></div></section>
+<section id="p-demandes" aria-label="Demandes"><h1>Demandes</h1><div id="demandes"></div></section>
+
 <nav>
-  <button type="button" data-vue="carte">Carte</button>
-  <button type="button" data-vue="logements">Logements <span id="n-logements"></span></button>
-  <button type="button" data-vue="demandes">Demandes <span id="n-lus" class="badge" hidden></span></button>
+  <button type="button" data-vue="carte"><svg><use href="#i-carte"/></svg>Carte</button>
+  <button type="button" data-vue="liste"><svg><use href="#i-liste"/></svg>Annonces</button>
+  <button type="button" data-vue="demandes"><svg><use href="#i-message"/></svg>Demandes<span id="n-lus" class="badge" hidden></span></button>
 </nav>
+
+<section id="fil" class="volet" inert></section>
+<section id="fiche" class="volet" inert></section>
+<section id="visio" class="volet" inert aria-label="Photos en grand"></section>
+<section id="reglages" class="tiroir" inert>
+  <div class="feuille">
+    <div class="titre"><h2>Filtres et réglages</h2><button type="button" class="rond" data-ferme aria-label="Fermer"><svg><use href="#i-fermer"/></svg></button></div>
+    <form id="filtres" autocomplete="off">
+      <label for="prix">Loyer maximum <output id="v-prix"></output></label><input type="range" id="prix" min="700" max="1300" step="25" value="1300">
+      <label for="surface">Surface minimum <output id="v-surface"></output></label><input type="range" id="surface" min="20" max="45" step="1" value="20">
+      <label for="tri">Trier par</label>
+      <select id="tri"><option value="score">Meilleure note</option><option value="recent">Plus récentes</option><option value="prix">Loyer le plus bas</option><option value="surface">Plus grande surface</option><option value="trajet">Trajet le plus court vers le travail</option></select>
+    </form>
+    <p id="etat" role="status">Chargement…</p>
+    <button type="button" class="bouton" id="relever">Chercher de nouvelles annonces</button>
+    <button type="button" class="bouton discret" id="installer">Installer sur l'écran d'accueil</button>
+    <button type="button" class="bouton discret" id="quitter" hidden>Déconnecter cet appareil</button>
+  </div>
+</section>
+<section id="accueil" hidden></section>
 <div id="toast" role="status" hidden></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="carte/maplibre-gl-csp.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
