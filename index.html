@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com https://telegram.org; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src https: data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Logements</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body data-vue="carte">
+<aside>
+  <header>
+    <button type="button" id="relever">Actualiser</button>
+    <h1 id="titre">Logements</h1>
+    <p id="etat" role="status">Chargement…</p>
+  </header>
+  <section id="p-logements">
+    <form id="filtres" autocomplete="off">
+      <label>Loyer max <output id="v-prix"></output><input type="range" id="prix" min="700" max="1300" step="25" value="1300"></label>
+      <label>Surface min <output id="v-surface"></output><input type="range" id="surface" min="20" max="45" step="1" value="20"></label>
+      <div class="ligne">
+        <label>Afficher
+          <select id="vue">
+            <option value="cours">À trier et en cours</option>
+            <option value="proposée">À trier</option>
+            <option value="suivi">Mes demandes</option>
+            <option value="retirees">Retirées</option>
+          </select>
+        </label>
+        <label>Trier par
+          <select id="tri">
+            <option value="score">Note</option>
+            <option value="recent">Plus récentes</option>
+            <option value="prix">Loyer</option>
+            <option value="surface">Surface</option>
+            <option value="trajet">Trajet</option>
+          </select>
+        </label>
+      </div>
+    </form>
+    <ul id="liste" class="liste"></ul>
+  </section>
+  <section id="p-demandes"><div id="demandes"></div></section>
+</aside>
+<main>
+  <div id="carte"></div>
+  <section id="fiche" hidden aria-live="polite"></section>
+  <div id="legende">
+    <span><i class="p"></i>À trier</span><span><i class="g"></i>Go</span><span><i class="e"></i>Demande envoyée</span><span><i class="r"></i>Réponse ou visite</span><span><i class="a"></i>Position approximative</span>
+  </div>
+</main>
+<section id="fil" hidden></section>
+<nav>
+  <button type="button" data-vue="carte">Carte</button>
+  <button type="button" data-vue="logements">Logements <span id="n-logements"></span></button>
+  <button type="button" data-vue="demandes">Demandes <span id="n-lus" class="badge" hidden></span></button>
+</nav>
+<div id="toast" role="status" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
