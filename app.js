@@ -6,8 +6,8 @@ const SUIVI = ["go", "demande envoyée", "réponse reçue", "visite prévue"], R
 const VUES = { trier: ["À trier", a => a.statut === "proposée"], suivi: ["Retenus", a => SUIVI.includes(a.statut)], tout: ["Tous", a => !RETIREES.includes(a.statut)], retirees: ["Retirés", a => RETIREES.includes(a.statut)] };
 const garder = { lire(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* mémoire pleine : l'appli marche quand même */ } } };
 let TG = null, cle = garder.lire("cle", ""), version = "", enCours = 0;
-let donnees = { annonces: [], lieux: [], echanges: [] }, vue = garder.lire("vue", "trier"), choisi = null, affichee = null, ouvert = null;
-const brouillons = {}, vus = new Set(garder.lire("vus", []));
+let donnees = { annonces: [], lieux: [], echanges: [], analyses: [] }, vue = garder.lire("vue", "trier"), choisi = null, affichee = null, ouvert = null, analysee = null;
+const brouillons = {}, vus = new Set(garder.lire("vus", [])), lues = new Set(garder.lire("analyses-lues", []));
 if (!VUES[vue]) vue = "trier";
 
 // Les textes viennent d'e-mails et de sites : ils sont toujours insérés comme du texte, jamais comme du HTML.
@@ -292,6 +292,8 @@ function peindre(entier) {
     el("h2", {}, a.titre), el("p", { className: "lieu" }, a.lieu),
     el("ul", { className: "faits" }, faits.filter(Boolean).map(t => el("li", {}, t))),
     ferme && a.url && a.statut === "proposée" && lien(`Voir toutes les photos sur ${a.site}`, a.url, "bouton photos"));
+  const an = donnees.analyses.find(x => x.annonce === a.id);
+  if (an) corps.append(el("button", { type: "button", className: "renvoi " + an.avis.ton, onclick: () => ouvrirAnalyse(an.id) }, el("span", {}, el("b", {}, "Analyse complète"), an.avis.titre), icone("droite")));
   if (a.statut === "go") corps.append(envoi(a, lien));
   a.alertes.forEach(t => corps.append(el("p", { className: "alerte" }, t)));
   corps.append(el("section", { className: "trajets" }, el("h3", {}, "Trajets"), a.trajets.map(t => el("a", { href: t.url, target: "_blank", rel: "noopener noreferrer" }, el("span", {}, t.nom, el("b", {}, `${t.min} min`)), el("meter", { min: 0, max: Math.max(t.max, t.min), value: t.min, className: t.min <= t.max ? "" : "long" }), el("small", {}, `Estimation, ${t.km.toLocaleString("fr-FR")} km. Limite fixée : ${t.max} min.`))),
@@ -375,9 +377,9 @@ function recevoir(d) {
   if (d.lu !== undefined) $("etat").textContent = d.lu ? `Alertes lues à ${d.lu}, toutes les 5 minutes.` : "Connecté.";
   version = d.v || "";
   if (d.inchange) return;
-  donnees = d;
+  donnees = { analyses: [], ...d };
   if (d.pause) $("etat").textContent = "En pause : envoie /reprendre à ton bot.";
-  garder.ecrire("cache", { annonces: d.annonces, lieux: d.lieux, echanges: d.echanges });
+  garder.ecrire("cache", { annonces: d.annonces, lieux: d.lieux, echanges: d.echanges, analyses: donnees.analyses });
   afficher();
 }
 function afficher() {
@@ -391,18 +393,20 @@ function afficher() {
   $("n-lus").hidden = !n;
   $("n-lus").textContent = n;
   demandes();
+  listerAnalyses();
   if (affichee && !$("fiche").contains(document.activeElement?.closest?.("input,textarea"))) peindre();
   if (ouvert && !$("fil").contains(document.activeElement?.closest?.("input,textarea"))) fil();
 }
 async function actualiser(action) {
   if (enCours || !(TG || cle)) return;
   try {
-    const debut = version, ids = new Set(donnees.annonces.map(a => a.id)), gids = new Set(donnees.echanges.map(e => e.gid)), d = await appeler({ ...(action ? { action } : {}), v: version });
+    const debut = version, ids = new Set(donnees.annonces.map(a => a.id)), ans = new Set(donnees.analyses.map(a => a.id)), gids = new Set(donnees.echanges.map(e => e.gid)), d = await appeler({ ...(action ? { action } : {}), v: version });
     if (enCours) return;
     recevoir(d);
     if (d.inchange || !debut) return;
     const neuves = d.annonces.filter(a => !ids.has(a.id) && a.statut === "proposée").length;
     if (d.echanges.some(e => !gids.has(e.gid) && e.sens === "reçu")) toast("Nouvelle réponse dans Demandes");
+    else if (donnees.analyses.some(a => !ans.has(a.id))) toast("Nouvelle analyse disponible");
     else if (neuves) toast(neuves > 1 ? `${neuves} nouveaux logements` : "Un nouveau logement");
   } catch (e) { $("etat").textContent = e.message; if (!donnees.annonces.length || action) toast(e.message); }
 }
@@ -476,11 +480,59 @@ function fil(bas) {
   v.scrollTop = bas ? v.lastElementChild.offsetTop - v.offsetTop - 10 : hauteur;
 }
 
+// ---------- analyses ----------
+const TONS = { bon: "Bon point", moyen: "Moyen", mauvais: "Point faible" };
+const entre = (v, suite = "") => v ? (v[0] === v[1] ? euros(v[0]) : `${v[0].toLocaleString("fr-FR")} à ${euros(v[1])}`) + suite : "";
+const jourLong = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const ruban = (ton, texte) => el("span", { className: "ton " + ton }, texte || TONS[ton]);
+function listerAnalyses() {
+  const l = [...donnees.analyses].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id), neuves = l.filter(a => !lues.has(a.id)).length;
+  $("n-analyses").hidden = !neuves;
+  $("n-analyses").textContent = neuves;
+  $("analyses").replaceChildren(...(l.length ? l.map(a => {
+    const b = parId(a.annonce), photo = b && photosDe(b)[0], c = a.couts;
+    return el("button", { type: "button", className: "fiche-analyse " + a.avis.ton, onclick: () => ouvrirAnalyse(a.id) },
+      photo && el("span", { className: "vignette" }, image(photo)),
+      el("span", { className: "infos" }, el("span", { className: "tete" }, ruban(a.avis.ton, a.avis.titre), !lues.has(a.id) && el("span", { className: "statut neuve" }, "Nouveau")),
+        el("b", {}, a.adresse.replace(/ (\d{5}) .*$/, ", $1")), el("small", {}, [a.titre, m2(a), a.loyer_cc && euros(a.loyer_cc) + " charges comprises"].filter(Boolean).join(" · ")),
+        c && c.total_moyenne && el("small", {}, "Coût réel : ", el("strong", {}, entre(c.total_moyenne, " par mois")))));
+  }) : [el("p", { className: "vide" }, "Aucune analyse pour l'instant. Donne à Claude le lien d'une annonce et demande-lui de l'analyser : le résultat arrivera ici.")]));
+}
+function ouvrirAnalyse(id) {
+  const a = donnees.analyses.find(x => x.id === id);
+  if (!a) return;
+  analysee = id;
+  if (!lues.has(id)) { lues.add(id); garder.ecrire("analyses-lues", [...lues]); listerAnalyses(); }
+  peindreAnalyse(a);
+  ouvrirVolet("analyse", () => { analysee = null; });
+}
+function peindreAnalyse(a) {
+  const c = a.couts, b = parId(a.annonce), externe = (t, u, cls) => el("a", { href: u, target: "_blank", rel: "noopener noreferrer", className: cls }, t);
+  const bloc = (titre, ...x) => el("section", {}, el("h3", {}, titre), ...x);
+  const puces = l => el("ul", { className: "puces" }, l.map(t => el("li", {}, t)));
+  const saison = (nom, total, energie) => el("div", {}, el("span", {}, nom), el("b", {}, entre(total || energie)), el("small", {}, total ? `dont ${entre(energie)} d'énergie` : "d'énergie"));
+  const depasse = c && c.budget && c.total_moyenne ? c.total_moyenne[0] - c.budget : 0;
+  const corps = el("div", { className: "corps" },
+    el("div", { className: "verdict " + a.avis.ton }, el("h2", {}, a.avis.titre), el("p", {}, a.avis.texte)),
+    el("ul", { className: "faits" }, [m2(a), a.loyer_cc && euros(a.loyer_cc) + " charges comprises", a.etage !== null && (a.etage ? `Étage ${a.etage}` : "Rez-de-chaussée"), a.dpe && "Énergie " + a.dpe, a.ges && "Climat " + a.ges].filter(Boolean).map(t => el("li", {}, t))),
+    c && bloc("Ce que tu paierais par mois", el("div", { className: "saisons" }, saison("Hiver", c.total_hiver, c.hiver), saison("Été", c.total_ete, c.ete), saison("Moyenne", c.total_moyenne, c.moyenne)),
+      depasse > 0 ? el("p", { className: "alerte" }, `Au moins ${euros(depasse)} de plus par mois que ton maximum de ${euros(c.budget)} tout compris.`) : null,
+      c.clim_ete && el("p", { className: "doux" }, `Avec une clim mobile l'été : environ ${entre(c.clim_ete)} d'électricité en plus sur la saison.`),
+      c.details.length ? el("details", {}, el("summary", {}, "Comment c'est calculé"), puces(c.details)) : null),
+    ...a.points.map(p => el("section", { className: "point" }, el("div", { className: "tete" }, el("h3", {}, p.nom), ruban(p.ton)), el("p", {}, p.resume), p.details.length ? puces(p.details) : null)),
+    a.pertes.length ? bloc("Par où part la chaleur", el("div", { className: "pertes" }, a.pertes.map(p => el("div", {}, el("span", {}, p.nom, el("b", {}, p.part + " %")), el("meter", { min: 0, max: 100, value: p.part }))))) : null,
+    a.questions.length ? bloc("Questions à poser", puces(a.questions), bouton("Copier les questions", "bouton", async () => { try { await navigator.clipboard.writeText(a.questions.map(q => "- " + q).join("\n")); toast("Questions copiées"); } catch { toast("La copie n'a pas marché, sélectionne le texte."); } })) : null,
+    a.visite.length ? bloc("À vérifier pendant la visite", puces(a.visite)) : null,
+    a.sources.length ? bloc("Sources", el("ul", { className: "puces" }, a.sources.map(s => el("li", {}, externe(s.nom, s.url))))) : null);
+  const pied = el("div", { className: "pied" }, b && bouton("Voir le logement", "bouton oui", () => { toutFermer(); fiche(b.id); }), a.url && externe("Ouvrir l'annonce", a.url, "bouton"));
+  $("analyse").replaceChildren(el("div", { className: "entete" }, rond("gauche", "Fermer l'analyse", () => history.back()), el("div", { className: "min" }, el("b", {}, a.adresse), el("small", {}, [a.titre, a.agence, `analysé le ${jourLong(a.date)}`].filter(Boolean).join(", ")))), el("div", { className: "defile" }, corps), pied.childElementCount ? pied : "");
+}
+
 // ---------- connexion et installation ----------
 function deconnecter() {
   cle = ""; version = "";
   ["cle", "cache"].forEach(k => localStorage.removeItem(k));
-  donnees = { annonces: [], lieux: [], echanges: [] };
+  donnees = { annonces: [], lieux: [], echanges: [], analyses: [] };
   toutFermer();
   afficher();
   accueil();
@@ -524,7 +576,7 @@ document.querySelectorAll("nav button").forEach(b => b.addEventListener("click",
   const v = b.dataset.vue, meme = document.body.dataset.vue === v;
   toutFermer();
   aller(v);
-  const p = v === "liste" ? $("p-liste") : v === "demandes" ? $("p-demandes") : null;
+  const p = v === "liste" ? $("p-liste") : v === "demandes" ? $("p-demandes") : v === "analyses" ? $("p-analyses") : null;
   if (meme && p) p.scrollTo({ top: 0, behavior: "smooth" });
 }));
 $("filtres").addEventListener("input", () => { garder.ecrire("filtres", [$("prix").value, $("surface").value, $("tri").value]); afficher(); });
@@ -541,6 +593,7 @@ document.addEventListener("keydown", e => {
 });
 tirable("fiche", ".defile");
 tirable("reglages", ".feuille");
+tirable("analyse", ".defile");
 
 (async () => {
   [$("prix").value, $("surface").value, $("tri").value] = garder.lire("filtres", ["1300", "20", "score"]);
@@ -563,6 +616,7 @@ tirable("reglages", ".feuille");
   await actualiser();
   const but = new URLSearchParams(location.search).get("a"), a = parId(+but);
   if (but === "demandes" || but === "messages") aller("demandes");
+  else if (/^analyse-\d+$/.test(but || "")) { aller("analyses"); ouvrirAnalyse(+but.slice(8)); }
   else if (a) SUIVI.slice(1).includes(a.statut) ? ouvrirFil(a.id) : fiche(a.id);
   actualiser("relever"); // va chercher les derniers e-mails sans attendre
 })();

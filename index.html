@@ -23,6 +23,7 @@
 <symbol id="i-carte" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
 <symbol id="i-liste" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="10" rx="2"/><path d="M4 18h16M4 21h9"/></symbol>
 <symbol id="i-message" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+<symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21M8 11.500l2 2 3.500-4"/></symbol>
 <symbol id="i-reglage" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 <symbol id="i-fermer" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-gauche" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -46,14 +47,18 @@
 <section id="p-liste" aria-label="Annonces"><p id="resume"></p><div id="liste"></div></section>
 <section id="p-demandes" aria-label="Demandes"><h1>Demandes</h1><div id="demandes"></div></section>
 
+<section id="p-analyses" aria-label="Analyses"><h1>Analyses</h1><div id="analyses"></div></section>
+
 <nav>
   <button type="button" data-vue="carte"><svg><use href="#i-carte"/></svg>Carte</button>
   <button type="button" data-vue="liste"><svg><use href="#i-liste"/></svg>Annonces</button>
+  <button type="button" data-vue="analyses"><svg><use href="#i-loupe"/></svg>Analyses<span id="n-analyses" class="badge" hidden></span></button>
   <button type="button" data-vue="demandes"><svg><use href="#i-message"/></svg>Demandes<span id="n-lus" class="badge" hidden></span></button>
 </nav>
 
 <section id="fil" class="volet" inert></section>
 <section id="fiche" class="volet" inert></section>
+<section id="analyse" class="volet" inert></section>
 <section id="visio" class="volet" inert aria-label="Photos en grand"></section>
 <section id="reglages" class="tiroir" inert>
   <div class="feuille">
